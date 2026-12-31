@@ -1,16 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { Plus, Minus, Trash2, ShoppingCart, ArrowRight } from 'lucide-react';
-import { useCartStore } from '@/stores/cart.store';
+import { useCart } from '@/hooks/use-cart';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatPrice } from '@/lib/utils';
 import { PageHero } from '@/components/shared/page-hero';
 
 export default function CarritoPage() {
-  const items = useCartStore((s) => s.items);
-  const update = useCartStore((s) => s.updateQty);
-  const remove = useCartStore((s) => s.removeItem);
+  const { items, updateQty: update, removeItem: remove } = useCart();
   const total = items.reduce((a, i) => a + i.precio * i.qty, 0);
 
   if (items.length === 0) {

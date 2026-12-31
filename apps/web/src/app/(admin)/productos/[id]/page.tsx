@@ -1,13 +1,14 @@
 'use client';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Save, Loader2, Plus, Package, MapPin, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Save, Loader2, Plus, Package, MapPin, X, ImagePlus } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ImageUploadInput } from '@/components/features/products/image-upload-input';
 import { toast } from '@/components/ui/toaster';
 
 export default function EditarProductoPage() {
@@ -76,15 +77,10 @@ export default function EditarProductoPage() {
 
       <Card className="mb-4"><CardContent className="p-6 flex flex-col gap-4">
         <p className="font-bold text-sm">Información</p>
-        <div className="flex gap-4 items-start">
-          <div className="w-24 h-24 rounded-md bg-secondary flex-shrink-0 overflow-hidden flex items-center justify-center border border-border">
-            {form.imagen ? <img src={form.imagen} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <ImageIcon className="w-6 h-6 text-muted-foreground" />}
-          </div>
-          <div className="flex-1">
-            <label className="text-xs text-muted-foreground mb-1.5 block">URL de imagen</label>
-            <Input placeholder="https://..." value={form.imagen} onChange={(e) => setForm((p) => ({ ...p, imagen: e.target.value }))} />
-            <p className="text-xs text-muted-foreground mt-1">Pega el link de una imagen. Se actualiza al guardar cambios.</p>
-          </div>
+        <div>
+          <label className="text-xs text-muted-foreground mb-1.5 block">Imagen</label>
+          <ImageUploadInput value={form.imagen} onChange={(url) => setForm((p) => ({ ...p, imagen: url }))} />
+          <p className="text-xs text-muted-foreground mt-1">Se asigna al producto recién al guardar cambios.</p>
         </div>
         <div>
           <label className="text-xs text-muted-foreground mb-1.5 block">Nombre</label>
@@ -162,7 +158,7 @@ export default function EditarProductoPage() {
                   </div>
                 </div>
                 <div className="text-xs text-muted-foreground mb-2 flex items-center gap-1"><MapPin className="w-3 h-3" />Stock por ubicación:</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
                   {ubicaciones?.map((u: any) => {
                     const stock = it.stocks?.find((s: any) => s.ubicacionId === u.id);
                     return (
@@ -170,11 +166,79 @@ export default function EditarProductoPage() {
                     );
                   })}
                 </div>
+                <ItemImages itemId={it.id} productId={id} images={it.imagenes ?? []} />
               </div>
             ))}
           </div>
         ) : <p className="text-xs text-muted-foreground py-2">Este producto aún no tiene items / SKUs. Agrega uno arriba.</p>}
       </CardContent></Card>
+    </div>
+  );
+}
+
+// Galería propia de una variante (ej. una foto por color) — separada de la
+// imagen de portada del producto. Cada item sube/borra sus propias fotos;
+// el público ve estas en vez de las genéricas del producto al elegir esta
+// variante (ver lib/colors.ts + producto/[id]/page.tsx).
+function ItemImages({ itemId, productId, images }: { itemId: number; productId: string; images: { id: number; url: string }[] }) {
+  const qc = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+
+  const { mutate: addImage } = useMutation({
+    mutationFn: async (file: File) => {
+      setUploading(true);
+      const formData = new FormData();
+      formData.append('file', file);
+      const { data } = await api.post('/products/upload-image', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      await api.post(`/products/items/${itemId}/images`, { url: data.url });
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['prod', productId] }); },
+    onError: (e: any) => toast({ title: 'No se pudo subir la imagen', description: e.response?.data?.message?.toString(), variant: 'destructive' }),
+    onSettled: () => setUploading(false),
+  });
+
+  const { mutate: removeImage } = useMutation({
+    mutationFn: (imageId: number) => api.delete(`/products/items/${itemId}/images/${imageId}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['prod', productId] }); },
+    onError: (e: any) => toast({ title: 'Error', description: e.response?.data?.message?.toString(), variant: 'destructive' }),
+  });
+
+  return (
+    <div>
+      <p className="text-xs text-muted-foreground mb-2">Fotos de esta variante:</p>
+      <div className="flex flex-wrap gap-2">
+        {images.map((img) => (
+          <div key={img.id} className="relative w-16 h-16 rounded-md overflow-hidden border border-border group">
+            <img src={img.url} alt="" className="w-full h-full object-cover" />
+            <button
+              onClick={() => removeImage(img.id)}
+              className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label="Quitar foto"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+        <button
+          onClick={() => inputRef.current?.click()}
+          disabled={uploading}
+          className="w-16 h-16 rounded-md border border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-muted-foreground disabled:opacity-50"
+        >
+          {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ImagePlus className="w-4 h-4" />}
+        </button>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) addImage(file);
+            e.target.value = '';
+          }}
+        />
+      </div>
     </div>
   );
 }

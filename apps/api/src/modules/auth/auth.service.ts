@@ -175,12 +175,15 @@ export class AuthService {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
     });
+    // Se toma el "exp" real que jsonwebtoken calculó al firmar, en vez de
+    // asumir 7 días fijos — así expiresAt siempre coincide con JWT_REFRESH_EXPIRES_IN.
+    const { exp } = this.jwt.decode(refreshToken) as { exp: number };
 
     await this.prisma.refreshToken.create({
       data: {
         token: refreshToken,
         usuarioId: payload.sub,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(exp * 1000),
       },
     });
 
@@ -193,12 +196,13 @@ export class AuthService {
       secret: process.env.JWT_REFRESH_SECRET,
       expiresIn: process.env.JWT_REFRESH_EXPIRES_IN || '7d',
     });
+    const { exp } = this.jwt.decode(refreshToken) as { exp: number };
 
     await this.prisma.clienteRefreshToken.create({
       data: {
         token: refreshToken,
         clienteId: payload.sub,
-        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+        expiresAt: new Date(exp * 1000),
       },
     });
 

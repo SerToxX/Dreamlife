@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MailService } from '../../common/mail/mail.service';
 import { PdfService } from '../../common/pdf/pdf.service';
@@ -10,6 +10,8 @@ const DOC_NUMERICO: Record<string, number> = { DNI: 8, RUC: 11 };
 
 @Injectable()
 export class SupportService {
+  private readonly logger = new Logger(SupportService.name);
+
   constructor(private prisma: PrismaService, private mail: MailService, private pdf: PdfService) {}
 
   // Libro de reclamaciones — campos exigidos por el Código de Protección y
@@ -74,11 +76,20 @@ export class SupportService {
     // hoja de reclamación, y la empresa debe conservar la suya. El PDF también
     // se guarda en la BD (no en el filesystem del contenedor) para que quede
     // disponible en el panel admin y sobreviva a los redeploys.
+    // Sin este .catch(), un fallo acá (generar el PDF o enviar cualquiera de
+    // los dos correos) quedaba como una promesa rechazada sin manejar: nadie
+    // se enteraba de que la constancia legal al consumidor nunca se mandó.
     this.pdf.generateReclamacionPdf({ ...mailData, codigo, fecha: reclamacion.createdAt }).then((pdf) => {
-      this.prisma.reclamacion.update({ where: { id: reclamacion.id }, data: { pdf } }).catch(() => {});
-      this.mail.sendReclamacionNotification(mailData, pdf);
-      this.mail.sendReclamacionConstancia(mailData, pdf, codigo);
-    });
+      this.prisma.reclamacion.update({ where: { id: reclamacion.id }, data: { pdf } }).catch((e) =>
+        this.logger.error(`No se pudo guardar el PDF de la reclamación ${reclamacion.id}: ${e}`),
+      );
+      return Promise.all([
+        this.mail.sendReclamacionNotification(mailData, pdf),
+        this.mail.sendReclamacionConstancia(mailData, pdf, codigo),
+      ]);
+    }).catch((e) =>
+      this.logger.error(`Falló el PDF/envío de correos de la reclamación ${reclamacion.id} (codigo ${codigo}): ${e}`),
+    );
 
     return { ...reclamacion, codigo };
   }
@@ -129,10 +140,16 @@ export class SupportService {
     };
 
     this.pdf.generateContactoPdf({ ...mailData, codigo, fecha: contacto.createdAt }).then((pdf) => {
-      this.prisma.contacto.update({ where: { id: contacto.id }, data: { pdf } }).catch(() => {});
-      this.mail.sendContactoNotification(mailData, pdf);
-      this.mail.sendContactoConstancia(mailData, pdf, codigo);
-    });
+      this.prisma.contacto.update({ where: { id: contacto.id }, data: { pdf } }).catch((e) =>
+        this.logger.error(`No se pudo guardar el PDF del contacto ${contacto.id}: ${e}`),
+      );
+      return Promise.all([
+        this.mail.sendContactoNotification(mailData, pdf),
+        this.mail.sendContactoConstancia(mailData, pdf, codigo),
+      ]);
+    }).catch((e) =>
+      this.logger.error(`Falló el PDF/envío de correos del contacto ${contacto.id} (codigo ${codigo}): ${e}`),
+    );
 
     return { ...contacto, codigo };
   }

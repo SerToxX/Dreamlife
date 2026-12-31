@@ -1,9 +1,12 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, Query, ParseIntPipe, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { Controller, Get, Post, Put, Delete, Body, Param, Query, ParseIntPipe, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
+import { ApiTags, ApiBearerAuth, ApiConsumes } from '@nestjs/swagger';
 import { AuthGuard } from '@nestjs/passport';
 import { ProductsService } from './products.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
+import { CreateItemDto } from './dto/create-item.dto';
 import { Public } from '../../common/decorators/public.decorator';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -47,10 +50,36 @@ export class ProductsController {
   @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
   create(@Body() dto: CreateProductDto) { return this.productsService.create(dto); }
 
+  // Sube una imagen (JPG/PNG/WEBP/GIF, máx. 5MB), la convierte a .webp y
+  // devuelve su URL — el frontend la manda después como `imagen` en
+  // create/update, exactamente igual que si fuera una URL externa pegada a mano.
+  @Post('upload-image')
+  @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
+  @ApiConsumes('multipart/form-data')
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }))
+  uploadImage(@UploadedFile() file?: Express.Multer.File) {
+    return this.productsService.uploadImage(file);
+  }
+
   @Post(':id/items')
   @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
-  createItem(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+  createItem(@Param('id', ParseIntPipe) id: number, @Body() body: CreateItemDto) {
     return this.productsService.createItem(id, body);
+  }
+
+  // Galería propia de una variante (ej. una foto por cada color) — separada
+  // de la imagen de portada del producto, que se sigue manejando con
+  // `imagen` en create/update.
+  @Post('items/:itemId/images')
+  @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
+  addItemImage(@Param('itemId', ParseIntPipe) itemId: number, @Body('url') url: string) {
+    return this.productsService.addItemImage(itemId, url);
+  }
+
+  @Delete('items/:itemId/images/:imageId')
+  @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
+  removeItemImage(@Param('itemId', ParseIntPipe) itemId: number, @Param('imageId', ParseIntPipe) imageId: number) {
+    return this.productsService.removeItemImage(itemId, imageId);
   }
 
   @Put(':id')

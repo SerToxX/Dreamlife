@@ -126,5 +126,15 @@ export class MarketingService {
     return cupon;
   }
 
-  validateCupon(codigo: string) { return this.prisma.cupon.findUnique({ where: { codigo } }); }
+  // Mismas reglas que CheckoutService.validarYCalcular (si se tocan acá,
+  // tocarlas allá también): normaliza a mayúsculas (igual que createCupon lo
+  // guarda) y valida vigencia/cupo — antes esto "validaba" un cupón vencido,
+  // inactivo o agotado, y el checkout lo rechazaba recién al pagar.
+  async validateCupon(codigo: string) {
+    const cupon = await this.prisma.cupon.findUnique({ where: { codigo: String(codigo ?? '').trim().toUpperCase() } });
+    if (!cupon || !cupon.activo) throw new BadRequestException('Cupón inválido');
+    if (cupon.fechaFin && cupon.fechaFin < new Date()) throw new BadRequestException('Cupón expirado');
+    if (cupon.maxUsos != null && cupon.usos >= cupon.maxUsos) throw new BadRequestException('Cupón agotado');
+    return cupon;
+  }
 }

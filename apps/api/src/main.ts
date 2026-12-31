@@ -4,9 +4,10 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
 import * as compression from 'compression';
-import { json, urlencoded } from 'express';
+import { json, urlencoded, static as expressStatic } from 'express';
 import { corsOriginCallback } from './common/utils/cors-origins.util';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { UPLOADS_DIR } from './common/utils/uploads.util';
 
 async function bootstrap() {
   // ── Falla rápido si van a producción con secretos de ejemplo ──
@@ -46,6 +47,17 @@ async function bootstrap() {
 
   // ── Rendimiento ────────────────────────────────────────
   app.use(compression());
+
+  // ── Archivos subidos (imágenes de producto, etc.) ───────
+  // helmet() pone por defecto Cross-Origin-Resource-Policy: same-origin,
+  // que bloquea que el navegador cargue estas imágenes desde otro origen
+  // (el frontend en otro dominio/puerto) aunque la petición HTTP responda
+  // 200 — por eso se sobreescribe ese header, solo para esta ruta.
+  app.use('/uploads', (req, res, next) => {
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    next();
+  });
+  app.use('/uploads', expressStatic(UPLOADS_DIR));
 
   // ── Validación global de DTOs ──────────────────────────
   app.useGlobalPipes(

@@ -40,9 +40,16 @@ export class CategoriesService {
 
   async update(id: number, data: any) {
     const { nombre, slug, padreId } = data;
+    // Prisma ya ignora nombre/slug si vienen undefined (no los toca). padreId
+    // necesita el mismo trato explícito: si el caller no lo manda, no debe
+    // tocarse — antes se forzaba `padreId ?? null` siempre, así que editar
+    // solo el nombre sin reenviar padreId dejaba la categoría huérfana.
+    const updateData: any = { nombre, slug };
+    if ('padreId' in data) updateData.padreId = padreId ?? null;
+
     const cat = await this.prisma.categoria.update({
       where: { id },
-      data: { nombre, slug, padreId: padreId ?? null },
+      data: updateData,
     });
     this.gateway.emitSync('categorias', { id });
     this.gateway.emitPublicSync('categorias', { id });

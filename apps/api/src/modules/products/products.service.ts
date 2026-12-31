@@ -1,9 +1,25 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { existsSync, mkdirSync } from 'fs';
+import { unlink } from 'fs/promises';
+import { join } from 'path';
+import { randomUUID } from 'crypto';
+import type { Sharp } from 'sharp';
+import sharpModule = require('sharp');
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateProductDto } from './dto/create-product.dto';
 import { UpdateProductDto } from './dto/update-product.dto';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 import { revalidateWebPath } from '../../common/utils/revalidate.util';
+import { UPLOADS_DIR, apiPublicBaseUrl } from '../../common/utils/uploads.util';
+
+// Los tipos de la versión instalada de `sharp` están pensados para interop
+// ESM (`sharp.default(...)`), pero el paquete en runtime exporta la función
+// directamente sin `.default` — con `import sharp from 'sharp'` tanto
+// `nest build` como ts-jest compilan a `sharp.default(...)`, que en runtime
+// es `undefined` y siempre tiraba "No se pudo procesar la imagen". Se toma
+// el `require()` tal cual (sin pasar por ningún helper de interop) y se
+// tipa a mano para no depender de esos .d.ts rotos.
+const sharp = sharpModule as unknown as (input: Buffer) => Sharp;
 
 @Injectable()
 export class ProductsService {
@@ -89,7 +105,7 @@ export class ProductsService {
         categoria: true,
         imagenes: { orderBy: { orden: 'asc' } },
         variantes: true,
-        items: { where: { activo: true }, include: { variante: true, diseno: true, imagenes: true, stocks: true, liquidaciones: { where: { activa: true } }, ofertaItems: { include: { oferta: true } } } },
+        items: { where: { activo: true }, include: { variante: true, diseno: true, imagenes: { orderBy: { orden: 'asc' } }, stocks: true, liquidaciones: { where: { activa: true } }, ofertaItems: { include: { oferta: true } } } },
       },
     });
     if (!product) throw new NotFoundException(`Producto #${id} no encontrado`);
@@ -119,8 +135,15 @@ export class ProductsService {
       const existente = await this.prisma.imagen.findFirst({ where: { productoId: id }, orderBy: { orden: 'asc' } });
       if (!imagen) {
         // Si mandan string vacío, se interpreta como "quitar imagen"
-        if (existente) await this.prisma.imagen.delete({ where: { id: existente.id } });
+        if (existente) {
+          await this.prisma.imagen.delete({ where: { id: existente.id } });
+          await this.deleteUploadedFileIfOwned(existente.url);
+        }
       } else if (existente) {
+        // Si no cambió (se guardó el form sin tocar la imagen), no se borra
+        // el archivo actual — solo se limpia el anterior cuando de verdad se
+        // está reemplazando por uno distinto.
+        if (existente.url !== imagen) await this.deleteUploadedFileIfOwned(existente.url);
         await this.prisma.imagen.update({ where: { id: existente.id }, data: { url: imagen } });
       } else {
         await this.prisma.imagen.create({ data: { productoId: id, url: imagen, orden: 0 } });
@@ -137,6 +160,41 @@ export class ProductsService {
     this.gateway.emitSync('productos', { id });
     this.gateway.emitPublicSync('productos', { id });
     return producto;
+  }
+
+  // Convierte la imagen subida a .webp (máx. 1600px de ancho) y la guarda en
+  // el volumen de uploads — devuelve una URL que se usa exactamente igual
+  // que una URL externa pegada a mano (create/update no necesitan saber la
+  // diferencia).
+  async uploadImage(file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('No se recibió ningún archivo');
+    if (!/^image\/(jpeg|png|webp|gif)$/.test(file.mimetype)) {
+      throw new BadRequestException('Formato de imagen no soportado (usa JPG, PNG, WEBP o GIF)');
+    }
+
+    const dir = join(UPLOADS_DIR, 'productos');
+    if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
+
+    const filename = `${randomUUID()}.webp`;
+    try {
+      await sharp(file.buffer).resize({ width: 1600, withoutEnlargement: true }).webp({ quality: 82 }).toFile(join(dir, filename));
+    } catch {
+      throw new BadRequestException('No se pudo procesar la imagen — ¿es un archivo de imagen válido?');
+    }
+
+    return { url: `${apiPublicBaseUrl()}/uploads/productos/${filename}` };
+  }
+
+  // Borra del disco el archivo detrás de una URL de /uploads SOLO si es
+  // nuestro (contiene el segmento /uploads/) — una URL externa vieja, de
+  // antes de este cambio, no debe tocarse.
+  private async deleteUploadedFileIfOwned(url?: string | null) {
+    if (!url) return;
+    const marker = '/uploads/';
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const relativePath = url.slice(idx + marker.length);
+    await unlink(join(UPLOADS_DIR, relativePath)).catch(() => {});
   }
 
   async getFeatured() {
@@ -181,6 +239,35 @@ export class ProductsService {
     this.gateway.emitSync('productos', { productoId });
     this.gateway.emitPublicSync('productos', { productoId });
     return item;
+  }
+
+  // Agrega una imagen a una variante (item) puntual — a diferencia de la
+  // imagen "de portada" del producto (ver `update`), cada item puede tener
+  // su propia galería (ej. una foto por cada color), para que el front
+  // muestre las fotos correctas al cambiar de variante.
+  async addItemImage(itemId: number, url: string) {
+    const item = await this.prisma.productoItem.findUnique({ where: { id: itemId } });
+    if (!item) throw new NotFoundException(`Item #${itemId} no encontrado`);
+    const ultima = await this.prisma.imagen.findFirst({ where: { itemId }, orderBy: { orden: 'desc' } });
+    const imagen = await this.prisma.imagen.create({ data: { itemId, url, orden: (ultima?.orden ?? -1) + 1 } });
+    this.gateway.emitSync('productos', { productoId: item.productoId });
+    this.gateway.emitPublicSync('productos', { productoId: item.productoId });
+    return imagen;
+  }
+
+  // Borra una imagen de item (no toca la imagen de portada del producto,
+  // que se maneja aparte en `update`).
+  async removeItemImage(itemId: number, imageId: number) {
+    const imagen = await this.prisma.imagen.findUnique({ where: { id: imageId } });
+    if (!imagen || imagen.itemId !== itemId) throw new NotFoundException('Imagen no encontrada');
+    const item = await this.prisma.productoItem.findUnique({ where: { id: itemId } });
+    await this.prisma.imagen.delete({ where: { id: imageId } });
+    await this.deleteUploadedFileIfOwned(imagen.url);
+    if (item) {
+      this.gateway.emitSync('productos', { productoId: item.productoId });
+      this.gateway.emitPublicSync('productos', { productoId: item.productoId });
+    }
+    return { ok: true };
   }
 
   async getPublicStats() {

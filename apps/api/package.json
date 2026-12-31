@@ -7,7 +7,15 @@
     "dev": "nest start --watch",
     "start": "node dist/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:cov": "jest --coverage",
+    "test:integration": "jest --config test/jest-integration.json",
+    "test:integration:watch": "jest --config test/jest-integration.json --watch",
+    "test:smoke": "jest --config test/jest-smoke.json",
+    "test:regression": "jest --config test/jest-regression.json",
+    "test:functional": "pnpm test:integration && pnpm test:smoke && pnpm test:regression"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",
@@ -29,12 +37,14 @@
     "express": "^4.18.2",
     "helmet": "^7.0.0",
     "mercadopago": "3.6.1",
+    "multer": "^2.5.0",
     "nodemailer": "^6.9.14",
     "passport": "^0.6.0",
     "passport-jwt": "^4.0.1",
     "pdfkit": "^0.15.0",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.0",
+    "sharp": "^0.35.6",
     "socket.io": "^4.7.0"
   },
   "devDependencies": {
@@ -43,11 +53,36 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/compression": "^1.7.5",
     "@types/express": "^4.17.21",
+    "@types/jest": "^30.0.0",
+    "@types/multer": "^2.3.0",
     "@types/node": "^20.0.0",
     "@types/nodemailer": "^6.4.15",
     "@types/passport-jwt": "^3.0.0",
     "@types/pdfkit": "^0.13.4",
+    "@types/supertest": "^7.2.1",
+    "@typescript-eslint/eslint-plugin": "^7.0.0",
+    "@typescript-eslint/parser": "^7.0.0",
+    "jest": "^30.5.2",
     "prisma": "^5.0.0",
+    "supertest": "^7.3.2",
+    "ts-jest": "^29.4.15",
     "typescript": "^5.0.0"
+  },
+  "jest": {
+    "moduleFileExtensions": [
+      "js",
+      "json",
+      "ts"
+    ],
+    "rootDir": "src",
+    "testRegex": ".*\\.spec\\.ts$",
+    "transform": {
+      "^.+\\.(t|j)s$": "ts-jest"
+    },
+    "collectCoverageFrom": [
+      "**/*.service.ts"
+    ],
+    "coverageDirectory": "../coverage",
+    "testEnvironment": "node"
   }
 }

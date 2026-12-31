@@ -112,6 +112,22 @@
 @keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 .animate-float-y { animation: float-y 3s ease-in-out infinite; }
 
+/* ── Efectos de la barra de anuncio (configurable desde Ajustes) ── */
+@keyframes anuncio-marquee { from { transform: translateX(100%); } to { transform: translateX(-100%); } }
+.anuncio-efecto-marquee {
+  display: inline-block;
+  white-space: nowrap;
+  animation: anuncio-marquee 14s linear infinite;
+}
+@keyframes anuncio-parpadeo { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.anuncio-efecto-parpadeo { animation: anuncio-parpadeo 1.6s ease-in-out infinite; }
+@keyframes anuncio-degradado { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.anuncio-efecto-degradado {
+  background: linear-gradient(90deg, hsl(var(--accent)), hsl(var(--accent-2)), hsl(var(--accent)));
+  background-size: 200% 100%;
+  animation: anuncio-degradado 4s ease infinite;
+}
+
 /* ── Inputs de fecha nativos: el ícono de calendario del navegador es negro
    por defecto y se pierde sobre fondos oscuros. Lo invertimos en dark mode. ── */
 input[type='date']::-webkit-calendar-picker-indicator {

@@ -1,5 +1,6 @@
 import { Controller, Get, Post, Body, NotFoundException, UnauthorizedException } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
 import { TwoFactorService, UserType } from './two-factor.service';
@@ -55,6 +56,10 @@ export class TwoFactorController {
     return { enabled: true };
   }
 
+  // Límite estricto (igual que /auth/login): compara una contraseña en texto
+  // plano, así que con un access token robado no debe poder fuerza-brutearse
+  // a la tasa global del Throttler.
+  @Throttle({ default: { limit: 5, ttl: 60000 } })
   @Post('disable')
   @ApiOperation({ summary: 'Desactiva 2FA (requiere confirmar con la contraseña actual)' })
   async disable(@Body() dto: DisableTwoFactorDto, @CurrentUser() user: AuthUser) {

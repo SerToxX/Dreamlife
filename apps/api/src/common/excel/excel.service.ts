@@ -54,10 +54,15 @@ export class ExcelService {
       { header: 'Productos', key: 'productos', width: 55 },
       { header: 'Total', key: 'total', width: 16 },
     ];
+    // El TOTAL del pie solo suma ventas confirmadas (no PENDIENTE) — la hoja
+    // "Ingresos" (finance.getIngresos) excluye pendientes del ingreso real, así
+    // que si acá se sumaran también, el TOTAL de esta hoja no cuadraría con el
+    // de "Ingresos" aunque ambas describan el mismo rango de fechas. Las filas
+    // pendientes se siguen listando (columna Estado) para no perder visibilidad.
     let suma = 0;
     ventas.forEach((v) => {
       const total = Number(v.total ?? 0);
-      suma += total;
+      if (v.estado !== 'PENDIENTE') suma += total;
       sheet.addRow({
         id: v.id,
         fecha: new Date(v.createdAt),

@@ -80,6 +80,7 @@ export class AuthController {
   }
 
   @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Obtener nuevo access token' })
@@ -87,6 +88,11 @@ export class AuthController {
     return this.authService.refreshToken(token);
   }
 
+  // Pública: igual que /refresh, el access token puede haber expirado justo
+  // cuando el usuario quiere cerrar sesión. logout() solo borra por el valor
+  // del refresh token, no depende del guard JWT.
+  @Public()
+  @Throttle({ default: { limit: 10, ttl: 60000 } })
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   logout(@Body('refreshToken') token: string) {

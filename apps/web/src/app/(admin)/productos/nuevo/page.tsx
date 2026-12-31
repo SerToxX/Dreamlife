@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Save, MapPin, Plus, Trash2, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Save, MapPin, Plus, Trash2 } from 'lucide-react';
 import api from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { ImageUploadInput } from '@/components/features/products/image-upload-input';
 import { toast } from '@/components/ui/toaster';
 
 interface StockRow { ubicacionId: number; cantidad: number; }
@@ -92,13 +93,8 @@ export default function NuevoProductoPage() {
           <textarea className="w-full min-h-[80px] bg-input border border-border rounded-md px-3 py-2 text-sm" value={form.descripcion} onChange={(e) => setForm((p) => ({ ...p, descripcion: e.target.value }))} />
         </div>
         <div>
-          <label className="text-xs text-muted-foreground mb-1.5 block">URL Imagen (opcional)</label>
-          <div className="flex gap-3 items-start">
-            <div className="w-16 h-16 rounded-md bg-secondary flex-shrink-0 overflow-hidden flex items-center justify-center border border-border">
-              {form.imagen ? <img src={form.imagen} alt="" className="w-full h-full object-cover" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <ImageIcon className="w-5 h-5 text-muted-foreground" />}
-            </div>
-            <Input placeholder="https://..." value={form.imagen} onChange={(e) => setForm((p) => ({ ...p, imagen: e.target.value }))} className="flex-1" />
-          </div>
+          <label className="text-xs text-muted-foreground mb-1.5 block">Imagen (opcional)</label>
+          <ImageUploadInput value={form.imagen} onChange={(url) => setForm((p) => ({ ...p, imagen: url }))} />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>

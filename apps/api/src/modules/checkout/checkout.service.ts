@@ -75,12 +75,15 @@ export class CheckoutService {
       if (totalStock < itemReq.cantidad) throw new BadRequestException(`Stock insuficiente para ${item.producto.nombre}`);
     }
 
-    let descuentoTotal = 0;
+    // El cupón se guarda siempre en MAYÚSCULAS (createCupon) — sin normalizar
+    // acá, un cliente que lo escribe en minúsculas lo ve como "inválido"
+    // aunque exista. Igual en marketing.service.ts (validateCupon).
+    let cupon: any = null;
     if (dto.cuponCodigo) {
-      const cupon = await this.prisma.cupon.findUnique({ where: { codigo: dto.cuponCodigo } });
+      cupon = await this.prisma.cupon.findUnique({ where: { codigo: dto.cuponCodigo.trim().toUpperCase() } });
       if (!cupon || !cupon.activo) throw new BadRequestException('Cupón inválido');
       if (cupon.fechaFin && cupon.fechaFin < new Date()) throw new BadRequestException('Cupón expirado');
-      descuentoTotal = Number(cupon.descuento);
+      if (cupon.maxUsos != null && cupon.usos >= cupon.maxUsos) throw new BadRequestException('Cupón agotado');
     }
 
     let total = 0;
@@ -100,6 +103,14 @@ export class CheckoutService {
       total += precio * req.cantidad;
       detallesData.push({ itemId: item.id, cantidad: req.cantidad, precioBase, precioVendido: precio });
     }
+
+    // Antes se restaba `cupon.descuento` siempre como monto fijo, aunque el
+    // admin puede crear cupones con tipo PORCENTAJE (ver marketing.service.ts
+    // createCupon) — un cupón "10% de descuento" terminaba descontando S/.10
+    // planos en vez del 10% del subtotal.
+    const descuentoTotal = cupon
+      ? Math.min(total, cupon.tipo === 'PORCENTAJE' ? total * (Number(cupon.descuento) / 100) : Number(cupon.descuento))
+      : 0;
     total = Math.max(0, total - descuentoTotal);
     const costoEnvio = Number(zona.precio);
     total += costoEnvio;
@@ -109,7 +120,7 @@ export class CheckoutService {
       throw new BadRequestException('Monto de pedido inválido');
     }
 
-    return { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio };
+    return { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio, cupon };
   }
 
   // Quick checkout: acepta items directamente (sin necesidad de carrito en BD)
@@ -121,7 +132,7 @@ export class CheckoutService {
       throw new BadRequestException('El pago con tarjeta se procesa a través de Mercado Pago — usa /checkout/preferencia');
     }
 
-    const { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio } = await this.validarYCalcular(dto);
+    const { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio, cupon } = await this.validarYCalcular(dto);
 
     const venta = await this.prisma.$transaction(async (tx) => {
       const nuevaVenta = await tx.venta.create({
@@ -131,6 +142,7 @@ export class CheckoutService {
           estado: 'CONFIRMADA',
           total: trustedOrder.total,
           descuento: descuentoTotal,
+          cuponId: cupon?.id ?? null,
           notas: dto.notaCliente,
           nombreComprador: dto.nombreComprador!.trim(),
           correoComprador: dto.correoComprador!.trim(),
@@ -178,6 +190,13 @@ export class CheckoutService {
       // Siempre hay cliente (checkout anónimo ya no está permitido)
       await tx.cliente.update({ where: { id: clienteId }, data: { puntos: { increment: Math.floor(trustedOrder.total) } } });
 
+      // Recién acá, con la venta ya CONFIRMADA de verdad, se cuenta el uso
+      // del cupón — antes esto no pasaba en ningún lado y maxUsos nunca
+      // llegaba a agotarse en la práctica.
+      if (cupon) {
+        await tx.cupon.update({ where: { id: cupon.id }, data: { usos: { increment: 1 } } });
+      }
+
       return nuevaVenta;
     });
 
@@ -194,7 +213,7 @@ export class CheckoutService {
   // init_point; la venta se confirma después, cuando el pago esté aprobado
   // (ver confirmarPreferencia y confirmarPorPago).
   async crearPreferencia(dto: QuickCheckoutDto, clienteId: number) {
-    const { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio } = await this.validarYCalcular(dto);
+    const { detallesData, trustedOrder, descuentoTotal, zona, costoEnvio, cupon } = await this.validarYCalcular(dto);
 
     const venta = await this.prisma.$transaction(async (tx) => {
       const nuevaVenta = await tx.venta.create({
@@ -204,6 +223,9 @@ export class CheckoutService {
           estado: 'PENDIENTE',
           total: trustedOrder.total,
           descuento: descuentoTotal,
+          // Solo se guarda la referencia acá — el uso del cupón recién se
+          // cuenta cuando el pago se confirme de verdad (confirmarVentaAprobada).
+          cuponId: cupon?.id ?? null,
           notas: dto.notaCliente,
           nombreComprador: dto.nombreComprador!.trim(),
           correoComprador: dto.correoComprador!.trim(),
@@ -318,6 +340,9 @@ export class CheckoutService {
         await tx.pago.create({ data: { ventaId, metodo: 'TARJETA', monto: venta.total, referencia: String(pago.id) } });
         if (venta.clienteId) {
           await tx.cliente.update({ where: { id: venta.clienteId }, data: { puntos: { increment: Math.floor(Number(venta.total)) } } });
+        }
+        if (venta.cuponId) {
+          await tx.cupon.update({ where: { id: venta.cuponId }, data: { usos: { increment: 1 } } });
         }
         return tx.venta.findUniqueOrThrow({ where: { id: ventaId } });
       });

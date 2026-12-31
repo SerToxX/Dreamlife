@@ -140,6 +140,13 @@ export class CustomOrdersService {
   // que una compra normal — necesario para que se pueda referenciar en una
   // reclamación y para que aparezca correctamente en Finanzas/Reportes.
   async pagarGrupo(grupoId: string, clienteId: number, datos: DatosPagoGrupo) {
+    // A diferencia del checkout del catálogo, acá no existe (todavía) una
+    // pasarela real detrás de "Tarjeta": sin este bloqueo, pagarGrupo confirma
+    // el pedido y acredita puntos de fidelidad solo con el string que manda el
+    // cliente, sin que se cobre nada. Mismo guard que CheckoutService.process().
+    if (datos.metodoPago === 'TARJETA') {
+      throw new BadRequestException('El pago con tarjeta para pedidos personalizados aún no está disponible — elige Yape o contraentrega');
+    }
     if (!TIPOS_DOCUMENTO.includes(datos.tipoDocumento)) throw new BadRequestException('Tipo de documento inválido');
     if (!datos.nombreComprador?.trim() || !datos.correoComprador?.trim() || !datos.telefonoComprador?.trim() || !datos.numeroDocumento?.trim()) {
       throw new BadRequestException('Completa los datos del comprador');

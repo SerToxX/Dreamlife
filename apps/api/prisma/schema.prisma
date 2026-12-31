@@ -344,6 +344,10 @@ model Venta {
   canal       VentaCanal     @default(ONLINE)
   total       Decimal        @db.Decimal(10, 2)
   descuento   Decimal        @default(0) @db.Decimal(10, 2)
+  // Referencia al cupón aplicado (si hubo) — permite incrementar Cupon.usos
+  // recién cuando la venta se confirma de verdad (ver CheckoutService).
+  cuponId     Int?
+  cupon       Cupon?         @relation(fields: [cuponId], references: [id])
   notas       String?        @db.Text
   // Datos del comprador al momento de la compra (snapshot para la boleta/factura
   // y requeridos por la pasarela de pago — no cambian si el cliente edita su perfil después).
@@ -552,8 +556,29 @@ model Oferta {
   activa         Boolean         @default(true)
   items          OfertaItem[]
   festivoOfertas FestivoOferta[]
+  anuncios       AnuncioBarra[]
 
   @@map("oferta")
+}
+
+// Fila única (id fijo = 1), mismo patrón que ConfiguracionSistema: la barra
+// de anuncio del navbar público. Si `ofertaId` está seteado, la vigencia la
+// decide la campaña (fechaInicio/fechaFin/activa de Oferta) y se ignoran
+// `fechaInicio`/`fechaFin` propios — si no, manda el rango propio (o
+// siempre visible mientras `activo` sea true si ninguno de los dos se
+// definió).
+model AnuncioBarra {
+  id            Int       @id @default(1)
+  activo        Boolean   @default(false)
+  texto         String    @db.VarChar(255)
+  efecto        String    @default("ninguno") @db.VarChar(20)
+  fechaInicio   DateTime?
+  fechaFin      DateTime?
+  ofertaId      Int?
+  oferta        Oferta?   @relation(fields: [ofertaId], references: [id])
+  actualizadoEn DateTime  @updatedAt
+
+  @@map("anuncio_barra")
 }
 
 model OfertaItem {
@@ -576,6 +601,7 @@ model Cupon {
   activo    Boolean   @default(true)
   fechaFin  DateTime?
   createdAt DateTime  @default(now())
+  ventas    Venta[]
 
   @@map("cupon")
 }

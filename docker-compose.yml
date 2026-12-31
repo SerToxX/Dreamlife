@@ -45,6 +45,7 @@ services:
       THROTTLE_LIMIT: ${THROTTLE_LIMIT:-100}
       TZ: America/Lima
       BACKUP_DIR: /app/backups
+      UPLOADS_DIR: /app/uploads
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-465}
       SMTP_USER: ${SMTP_USER:-}

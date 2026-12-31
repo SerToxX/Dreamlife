@@ -44,22 +44,41 @@ export class InventoryService {
 
     for (const stock of ordenados) {
       if (restante <= 0) break;
-      if (stock.cantidad <= 0) continue;
-      const tomar = Math.min(stock.cantidad, restante);
+      let disponible = stock.cantidad;
 
-      await tx.stock.update({ where: { id: stock.id }, data: { cantidad: { decrement: tomar } } });
-      await tx.ajusteStock.create({
-        data: {
-          stockId: stock.id,
-          usuarioId: params.usuarioId ?? null,
-          tipo: 'VENTA',
-          cantidad: tomar,
-          motivo: `Venta #${params.ventaId}`,
-        },
-      });
+      // UPDATE ... WHERE cantidad >= tomar es atómico a nivel de fila: si dos
+      // ventas concurrentes del mismo item llegan a la vez, MySQL bloquea la
+      // fila durante el UPDATE y la segunda ve el valor ya decrementado por la
+      // primera. Sin este WHERE condicional (un simple decrement sin chequeo),
+      // ambas podían leer el mismo `cantidad` y dejarlo negativo.
+      while (restante > 0 && disponible > 0) {
+        const tomar = Math.min(disponible, restante);
+        const { count } = await tx.stock.updateMany({
+          where: { id: stock.id, cantidad: { gte: tomar } },
+          data: { cantidad: { decrement: tomar } },
+        });
 
-      splits.push({ stockId: stock.id, ubicacionId: stock.ubicacionId, cantidad: tomar });
-      restante -= tomar;
+        if (count > 0) {
+          await tx.ajusteStock.create({
+            data: {
+              stockId: stock.id,
+              usuarioId: params.usuarioId ?? null,
+              tipo: 'VENTA',
+              cantidad: tomar,
+              motivo: `Venta #${params.ventaId}`,
+            },
+          });
+          splits.push({ stockId: stock.id, ubicacionId: stock.ubicacionId, cantidad: tomar });
+          restante -= tomar;
+          break;
+        }
+
+        // Otra transacción decrementó esta misma fila entre la lectura inicial
+        // y este UPDATE — releemos el valor real y reintentamos con lo que
+        // efectivamente queda antes de pasar a la siguiente ubicación.
+        const fresh = await tx.stock.findUnique({ where: { id: stock.id } });
+        disponible = fresh?.cantidad ?? 0;
+      }
     }
 
     // No debería pasar: el stock total ya se valida antes de abrir la
@@ -135,19 +154,31 @@ export class InventoryService {
   }
 
   async transfer(dto: { itemId: number; origenId: number; destinoId: number; cantidad: number; usuarioId: number }) {
+    if (Number(dto.origenId) === Number(dto.destinoId)) {
+      throw new BadRequestException('El origen y el destino de la transferencia no pueden ser el mismo');
+    }
+
     const origen = await this.prisma.stock.findUnique({
       where: { itemId_ubicacionId: { itemId: Number(dto.itemId), ubicacionId: Number(dto.origenId) } },
     });
     if (!origen || origen.cantidad < dto.cantidad) throw new BadRequestException('Stock insuficiente en origen');
 
-    await this.prisma.$transaction([
-      this.prisma.stock.update({ where: { id: origen.id }, data: { cantidad: { decrement: Number(dto.cantidad) } } }),
-      this.prisma.stock.upsert({
+    await this.prisma.$transaction(async (tx) => {
+      // Igual que en decrementForSale: el WHERE cantidad >= cantidad hace que
+      // el UPDATE sea atómico, evitando que dos transferencias/ventas
+      // concurrentes del mismo stock lo dejen negativo.
+      const { count } = await tx.stock.updateMany({
+        where: { id: origen.id, cantidad: { gte: Number(dto.cantidad) } },
+        data: { cantidad: { decrement: Number(dto.cantidad) } },
+      });
+      if (count === 0) throw new BadRequestException('Stock insuficiente en origen');
+
+      await tx.stock.upsert({
         where: { itemId_ubicacionId: { itemId: Number(dto.itemId), ubicacionId: Number(dto.destinoId) } },
         update: { cantidad: { increment: Number(dto.cantidad) } },
         create: { itemId: Number(dto.itemId), ubicacionId: Number(dto.destinoId), cantidad: Number(dto.cantidad) },
-      }),
-      this.prisma.movimientoStock.create({
+      });
+      await tx.movimientoStock.create({
         data: {
           itemId: Number(dto.itemId),
           origenId: Number(dto.origenId),
@@ -156,8 +187,8 @@ export class InventoryService {
           tipo: 'TRANSFERENCIA',
           usuarioId: dto.usuarioId,
         },
-      }),
-    ]);
+      });
+    });
     this.gateway.emitSync('inventario', { itemId: dto.itemId });
     return { message: 'Transferencia exitosa' };
   }
@@ -271,6 +302,7 @@ export class InventoryService {
 
   // Setear stock directo (para nuevos productos)
   async setStock(itemId: number, ubicacionId: number, cantidad: number) {
+    if (isNaN(Number(cantidad)) || Number(cantidad) < 0) throw new BadRequestException('Cantidad inválida');
     const stock = await this.prisma.stock.upsert({
       where: { itemId_ubicacionId: { itemId, ubicacionId } },
       update: { cantidad },

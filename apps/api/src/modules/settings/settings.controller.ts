@@ -24,4 +24,23 @@ export class SettingsController {
     if (typeof body?.activo !== 'boolean') throw new BadRequestException('El campo "activo" es obligatorio y debe ser booleano');
     return this.service.setMaintenance(body.activo, body.mensaje?.trim() || undefined);
   }
+
+  // Consultado por el navbar público en cada visita — solo devuelve si debe
+  // mostrarse y con qué texto/efecto, nunca la configuración completa.
+  @Public() @Get('anuncio-barra')
+  getAnuncioBarraPublic() {
+    return this.service.getAnuncioBarraPublic();
+  }
+
+  @Get('anuncio-barra/admin')
+  @ApiBearerAuth() @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
+  getAnuncioBarra() {
+    return this.service.getAnuncioBarra();
+  }
+
+  @Patch('anuncio-barra')
+  @ApiBearerAuth() @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin')
+  setAnuncioBarra(@Body() body: any) {
+    return this.service.setAnuncioBarra(body);
+  }
 }

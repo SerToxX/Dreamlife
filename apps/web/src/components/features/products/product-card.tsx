@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { ShoppingCart, Tag } from 'lucide-react';
-import { useCartStore } from '@/stores/cart.store';
+import { useCart } from '@/hooks/use-cart';
 import { Button } from '@/components/ui/button';
 import { formatPrice, getPrecioConDescuento } from '@/lib/utils';
 import { toast } from '@/components/ui/toaster';
@@ -11,7 +11,7 @@ interface Props {
 }
 
 export function ProductCard({ product }: Props) {
-  const addItem = useCartStore((s) => s.addItem);
+  const { addItem } = useCart();
   const imagen = product.imagenes?.[0]?.url;
   const firstItem = product.items?.[0];
   const stock = firstItem?.stocks?.reduce((a: number, s: any) => a + (s.cantidad - s.reservado), 0) ?? 0;

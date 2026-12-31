@@ -66,3 +66,6 @@ mysql_data/
 # ─── Notas locales de infraestructura (NO subir, repo es público) ───
 dreamlife.md
 .mp-integrate-progress.md
+
+# ─── Imágenes de testing locales (NO subir) ───
+imagenes de testing/

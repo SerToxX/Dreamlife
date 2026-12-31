@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 
@@ -7,9 +7,21 @@ export class FinanceService {
   constructor(private prisma: PrismaService, private gateway: NotificationsGateway) {}
 
   // ── Helpers ──
+  // Sin rango, "listar ingresos/gastos" literalmente traía TODA la tabla
+  // desde el inicio de los tiempos (findMany sin take) — en /reportes, el
+  // botón "Exportar" sin tocar los filtros de fecha llegó a tardar 52s bajo
+  // carga (ver prueba de Estrés). Si no se especifica `from`, se acota a los
+  // últimos 12 meses en vez de a "siempre" — un default razonable que además
+  // es fácil de ampliar manualmente si de verdad se necesita más historial.
+  private defaultRange(from?: Date, to?: Date) {
+    const hasta = to ?? new Date();
+    const desde = from ?? new Date(hasta.getFullYear(), hasta.getMonth() - 12, hasta.getDate());
+    return { from: desde, to: hasta };
+  }
+
   private buildFechaWhere(from?: Date, to?: Date) {
-    if (!from && !to) return {};
-    return { fecha: { ...(from && { gte: from }), ...(to && { lte: to }) } };
+    const { from: desde, to: hasta } = this.defaultRange(from, to);
+    return { fecha: { gte: desde, lte: hasta } };
   }
 
   // ── Ingresos (manuales + automáticos por venta) ──
@@ -39,11 +51,13 @@ export class FinanceService {
       orderBy: { fecha: 'desc' },
     });
 
-    // Ventas confirmadas / entregadas como ingresos automáticos
-    const ventaWhere: any = { estado: { notIn: ['CANCELADO', 'PENDIENTE'] } };
-    if (filters.from || filters.to) {
-      ventaWhere.createdAt = { ...(filters.from && { gte: filters.from }), ...(filters.to && { lte: filters.to }) };
-    }
+    // Ventas confirmadas / entregadas como ingresos automáticos — mismo
+    // default de 12 meses que `buildFechaWhere` si no se especifica rango.
+    const { from: ventasDesde, to: ventasHasta } = this.defaultRange(filters.from, filters.to);
+    const ventaWhere: any = {
+      estado: { notIn: ['CANCELADO', 'PENDIENTE'] },
+      createdAt: { gte: ventasDesde, lte: ventasHasta },
+    };
     const ventas = await this.prisma.venta.findMany({
       where: ventaWhere,
       include: {
@@ -156,11 +170,20 @@ export class FinanceService {
     }
     start.setHours(0, 0, 0, 0);
 
+    const MAX_BUCKETS = 60;
     const buckets: { label: string; from: Date; to: Date }[] = [];
     const cursor = new Date(start);
     let safety = 0;
-    while (cursor <= end && safety < 60) {
+    while (cursor <= end) {
       safety++;
+      // Antes esto cortaba la serie en silencio al llegar a 60 cubetas,
+      // devolviendo un gráfico incompleto sin avisar. Mejor fallar claro y
+      // pedir un rango más chico o una granularidad más gruesa.
+      if (safety > MAX_BUCKETS) {
+        throw new BadRequestException(
+          `El rango elegido genera más de ${MAX_BUCKETS} puntos para la granularidad "${granularidad}" — elige un rango más corto o una granularidad más amplia`,
+        );
+      }
       let bFrom: Date, bTo: Date, label: string;
       if (unit === 'day') {
         bFrom = new Date(cursor);
@@ -236,7 +259,11 @@ export class FinanceService {
     return {
       ingresos,
       gastos,
-      gananciaBruta: ingresos,
+      // No hay "gananciaBruta" real posible: el modelo no registra costo de
+      // producto (COGS) en ningún lado, así que antes este campo era un
+      // duplicado exacto de `ingresos` con un nombre que sugería un margen
+      // que nunca se calculó. Nada en el frontend lo usa — se quita en vez de
+      // dejar un número que parece una métrica real pero no lo es.
       gananciaNeta: ingresos - gastos,
       cantidadVentas: ventasAgg._count,
       cantidadGastos: gastosAgg._count,

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, XCircle, Loader2 } from 'lucide-react';
 import api from '@/lib/api';
-import { useCartStore } from '@/stores/cart.store';
+import { useCart } from '@/hooks/use-cart';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { formatPrice } from '@/lib/utils';
@@ -28,7 +28,7 @@ function CheckoutResultadoContent() {
   const params = useSearchParams();
   const router = useRouter();
   const qc = useQueryClient();
-  const clear = useCartStore((s) => s.clear);
+  const { clear } = useCart();
   const ventaId = params.get('venta');
 
   const [resultado, setResultado] = useState<Resultado | null>(null);

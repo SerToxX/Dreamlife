@@ -35,6 +35,15 @@ export function Navbar() {
 
   const { data: cats } = useQuery({ queryKey: ['cats-tree'], queryFn: () => api.get('/categories/tree').then((r) => r.data) });
 
+  // Barra de anuncio configurable desde el panel admin (Ajustes). Si está
+  // apagada, vencida, o no corresponde mostrarla todavía, el backend
+  // devuelve `visible: false` y acá simplemente no se renderiza nada.
+  const { data: anuncio } = useQuery({
+    queryKey: ['anuncio-barra'],
+    queryFn: () => api.get('/settings/anuncio-barra').then((r) => r.data),
+    staleTime: 60_000,
+  });
+
   useEffect(() => {
     const h = (e: MouseEvent) => menuRef.current && !menuRef.current.contains(e.target as Node) && setMenuOpen(false);
     document.addEventListener('mousedown', h);
@@ -159,10 +168,26 @@ export function Navbar() {
   return (
     <>
     <header className="sticky top-0 z-50 border-b border-border bg-background/85 backdrop-blur-md">
-      {/* Top bar promo */}
-      <div className="bg-primary text-primary-foreground text-center text-xs py-1.5 px-4">
-        Envío gratis desde S/ 199 · 3 cuotas con Yape / Plin
-      </div>
+      {/* Barra de anuncio: configurable desde Ajustes, con su propio texto,
+          vigencia (fechas propias o enlazada a una campaña) y efecto. */}
+      {anuncio?.visible && (
+        <div
+          className={cn(
+            'text-center text-xs py-1.5 px-4 overflow-hidden',
+            // El degradado no usa los colores del tema (es un gradiente
+            // fijo de acento), así que necesita texto blanco a la fuerza —
+            // `text-primary-foreground` ahí se veía negro e ilegible. Para
+            // el resto, `bg-primary` + `text-primary-foreground` ya están
+            // pensados como par y se adaptan bien a claro/oscuro, así que
+            // se dejan tal cual.
+            anuncio.efecto === 'degradado' ? 'anuncio-efecto-degradado text-white' : 'bg-primary text-primary-foreground',
+          )}
+        >
+          <span className={anuncio.efecto === 'marquee' ? 'anuncio-efecto-marquee' : anuncio.efecto === 'parpadeo' ? 'anuncio-efecto-parpadeo' : ''}>
+            {anuncio.texto}
+          </span>
+        </div>
+      )}
 
       <div className="container mx-auto px-4 h-16 flex items-center gap-2 sm:gap-3">
         <Button variant="outline" className="gap-2 flex-shrink-0 px-2.5 sm:px-3" onClick={() => setDrawerOpen(true)} aria-label="Abrir menú" aria-expanded={drawerOpen}>

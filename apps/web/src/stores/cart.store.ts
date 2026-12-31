@@ -11,6 +11,11 @@ export interface CartItem {
   diseno?: string;
   qty: number;
   stock: number;      // stock disponible al momento de agregar/actualizar
+  // Id de la fila CarritoDetalle en el backend — solo existe una vez que el
+  // item quedó sincronizado con /cart (cliente logueado). Sin esto no hay
+  // forma de saber a qué fila pegarle en updateItem/removeItem del backend,
+  // porque el id del backend NO es el mismo que `id` (que es del ProductoItem).
+  carritoDetalleId?: number;
 }
 
 interface CartState {
@@ -21,6 +26,7 @@ interface CartState {
   updateQty: (id: number, qty: number) => void;
   clear: () => void;
   setCarritoId: (id: number) => void;
+  setItems: (items: CartItem[]) => void;
   total: () => number;
   count: () => number;
 }
@@ -55,6 +61,8 @@ export const useCartStore = create<CartState>()(
       clear: () => set({ items: [], carritoId: null }),
 
       setCarritoId: (id) => set({ carritoId: id }),
+
+      setItems: (items) => set({ items }),
 
       total: () =>
         get().items.reduce((acc, i) => acc + i.precio * i.qty, 0),

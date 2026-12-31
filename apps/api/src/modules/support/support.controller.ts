@@ -9,6 +9,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 
 @ApiTags('Support')
+@ApiBearerAuth()
 @Controller('support')
 export class SupportController {
   constructor(private service: SupportService) {}

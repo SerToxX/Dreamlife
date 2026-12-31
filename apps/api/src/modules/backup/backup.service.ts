@@ -34,30 +34,38 @@ export class BackupService {
     const filename = `backup-${stamp}-${randomUUID().slice(0, 8)}.sql.gz`;
     const filepath = join(BACKUP_DIR, filename);
 
-    await new Promise<void>((resolvePromise, reject) => {
-      // Credenciales por variable de entorno (MYSQL_PWD), no como argumento de
-      // línea de comandos, para que no queden visibles en la lista de procesos.
-      const dump = spawn(
-        'mysqldump',
-        ['-h', host, '-P', port, '-u', user, '--single-transaction', '--routines', '--triggers', database],
-        { env: { ...process.env, MYSQL_PWD: password } },
-      );
+    try {
+      await new Promise<void>((resolvePromise, reject) => {
+        // Credenciales por variable de entorno (MYSQL_PWD), no como argumento de
+        // línea de comandos, para que no queden visibles en la lista de procesos.
+        const dump = spawn(
+          'mysqldump',
+          ['-h', host, '-P', port, '-u', user, '--single-transaction', '--routines', '--triggers', database],
+          { env: { ...process.env, MYSQL_PWD: password } },
+        );
 
-      const gzip = createGzip();
-      const out = createWriteStream(filepath);
-      let stderr = '';
+        const gzip = createGzip();
+        const out = createWriteStream(filepath);
+        let stderr = '';
 
-      dump.on('error', (err) => reject(new Error(`No se pudo iniciar mysqldump: ${err.message}`)));
-      dump.stderr.on('data', (d) => { stderr += d.toString(); });
-      dump.stdout.pipe(gzip).pipe(out);
+        dump.on('error', (err) => reject(new Error(`No se pudo iniciar mysqldump: ${err.message}`)));
+        dump.stderr.on('data', (d) => { stderr += d.toString(); });
+        dump.stdout.pipe(gzip).pipe(out);
 
-      out.on('error', reject);
-      out.on('finish', () => resolvePromise());
+        out.on('error', reject);
+        out.on('finish', () => resolvePromise());
 
-      dump.on('close', (code) => {
-        if (code !== 0) reject(new Error(stderr || `mysqldump terminó con código ${code}`));
+        dump.on('close', (code) => {
+          if (code !== 0) reject(new Error(stderr || `mysqldump terminó con código ${code}`));
+        });
       });
-    });
+    } catch (err) {
+      // Si mysqldump falla a mitad de camino, el .sql.gz queda parcial en
+      // BACKUP_DIR — sin este cleanup se acumula un archivo basura por cada
+      // backup fallido.
+      await unlink(filepath).catch(() => {});
+      throw err;
+    }
 
     const { size } = statSync(filepath);
     return this.prisma.backup.create({

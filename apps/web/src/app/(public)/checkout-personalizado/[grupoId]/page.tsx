@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CreditCard, Smartphone, Banknote, User, MapPin, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Smartphone, Banknote, User, MapPin, Loader2, Sparkles } from 'lucide-react';
 import api from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
 import { Button } from '@/components/ui/button';
@@ -143,10 +143,9 @@ export default function CheckoutPersonalizadoPage() {
 
           <Card><CardContent className="p-5">
             <p className="font-bold mb-4">Método de pago</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2">
               {[
                 { id: 'YAPE', label: 'Yape', icon: Smartphone },
-                { id: 'TARJETA', label: 'Tarjeta', icon: CreditCard },
                 { id: 'EFECTIVO', label: 'Contraentrega', icon: Banknote },
               ].map((m) => (
                 <button key={m.id} onClick={() => setMetodo(m.id)} className={cn('flex flex-col items-center gap-1 p-3 rounded-md border transition-colors', metodo === m.id ? 'border-foreground bg-secondary' : 'border-border hover:border-muted-foreground')}>

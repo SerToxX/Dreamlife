@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, CreditCard, Smartphone, Truck, Banknote, LogOut, User, MapPin } from 'lucide-react';
 import api from '@/lib/api';
-import { useCartStore } from '@/stores/cart.store';
+import { useCart } from '@/hooks/use-cart';
 import { useAuthStore } from '@/stores/auth.store';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,8 +24,7 @@ const TIPOS_DOCUMENTO = [
 export default function CheckoutPage() {
   const router = useRouter();
   const qc = useQueryClient();
-  const items = useCartStore((s) => s.items);
-  const clear = useCartStore((s) => s.clear);
+  const { items, clear } = useCart();
   const { isAuthenticated, user, hydrated } = useAuthStore();
   const logout = useAuthStore((s) => s.logout);
   const [metodo, setMetodo] = useState('YAPE');

@@ -46,6 +46,13 @@ export class PosService {
 
     const total = dto.items.reduce((a, i) => a + i.precio * i.cantidad, 0) - (dto.descuento || 0);
 
+    // Sin esto, se puede confirmar la venta (y descontar stock) con `pagos: []`
+    // o montos menores al total, perdiendo inventario sin cobrarlo.
+    const totalPagado = (dto.pagos || []).reduce((a, p) => a + Number(p.monto), 0);
+    if (Math.abs(totalPagado - total) > 0.01) {
+      throw new BadRequestException(`El monto pagado (${totalPagado}) no coincide con el total de la venta (${total})`);
+    }
+
     const venta = await this.prisma.$transaction(async (tx) => {
       const venta = await tx.venta.create({
         data: { usuarioId: dto.usuarioId, clienteId: dto.clienteId, cajaId: dto.cajaId, ubicacionId: caja.ubicacionId, canal: 'TIENDA', estado: 'ENTREGADO', total, descuento: dto.descuento || 0 },

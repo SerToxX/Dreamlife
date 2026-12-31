@@ -5,6 +5,10 @@ import { InventoryService } from './inventory.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AdjustStockDto } from './dto/adjust-stock.dto';
+import { TransferStockDto } from './dto/transfer-stock.dto';
+import { SetStockDto } from './dto/set-stock.dto';
+import { CreateUbicacionDto, UpdateUbicacionDto } from './dto/ubicacion.dto';
 
 @ApiTags('Inventory')
 @ApiBearerAuth()
@@ -34,11 +38,11 @@ export class InventoryController {
 
   @Post('ubicaciones')
   @Roles('admin')
-  createUbicacion(@Body() body: any) { return this.service.createUbicacion(body); }
+  createUbicacion(@Body() body: CreateUbicacionDto) { return this.service.createUbicacion(body); }
 
   @Put('ubicaciones/:id')
   @Roles('admin')
-  updateUbicacion(@Param('id', ParseIntPipe) id: number, @Body() body: any) {
+  updateUbicacion(@Param('id', ParseIntPipe) id: number, @Body() body: UpdateUbicacionDto) {
     return this.service.updateUbicacion(id, body);
   }
 
@@ -50,18 +54,18 @@ export class InventoryController {
 
   // ── Stock ─────────────────────────────────────────────
   @Post('adjust')
-  adjust(@Body() dto: any, @CurrentUser('id') userId: number) {
+  adjust(@Body() dto: AdjustStockDto, @CurrentUser('id') userId: number) {
     return this.service.adjust({ ...dto, usuarioId: userId });
   }
 
   @Post('transfer')
-  transfer(@Body() dto: any, @CurrentUser('id') userId: number) {
+  transfer(@Body() dto: TransferStockDto, @CurrentUser('id') userId: number) {
     return this.service.transfer({ ...dto, usuarioId: userId });
   }
 
   // Setear stock inicial directo en una ubicación
   @Post('set-stock')
-  setStock(@Body() body: { itemId: number; ubicacionId: number; cantidad: number }) {
+  setStock(@Body() body: SetStockDto) {
     return this.service.setStock(body.itemId, body.ubicacionId, body.cantidad);
   }
 }

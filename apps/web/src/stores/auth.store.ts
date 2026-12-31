@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import api from '@/lib/api';
 import { getCookie, setCookie, removeCookie } from '@/lib/cookies';
+import { useCartStore } from './cart.store';
+import { fetchServerCart, pushLocalCartToServer, serverCartToItems } from '@/lib/cart-sync';
+import { toast } from '@/components/ui/toaster';
 
 interface User {
   id: number;
@@ -40,6 +43,36 @@ function applySession(data: any, set: (partial: Partial<AuthState>) => void) {
   if (data.deviceToken) setCookie('device_token', data.deviceToken, 60 * 60 * 24 * 30);
   const payload = JSON.parse(atob(data.accessToken.split('.')[1]));
   set({ accessToken: data.accessToken, user: { id: payload.sub, correo: payload.correo, rol: payload.rol, type: payload.type }, isAuthenticated: true });
+
+  // Solo los clientes (ecommerce) tienen carrito — un admin/worker logueándose
+  // al panel no debe tocar /cart (su id ni siquiera es un clienteId real, y
+  // podría pisar por error el carrito de un cliente con el mismo id numérico).
+  if (payload.type === 'cliente') void syncCartAfterLogin();
+}
+
+// Sube lo que había en el carrito local (armado sin sesión) al carrito del
+// cliente en la base de datos, y deja el store con lo que el servidor
+// termine devolviendo como autoridad (por si ya tenía algo guardado de otra
+// sesión/dispositivo). Nunca bloquea el login: cualquier error acá se traga,
+// y en el peor caso el carrito simplemente se queda local como hasta ahora.
+async function syncCartAfterLogin() {
+  try {
+    const itemsLocales = useCartStore.getState().items;
+    const carrito = await fetchServerCart();
+    useCartStore.getState().setCarritoId(carrito.id);
+
+    if (itemsLocales.length) {
+      const { rechazados } = await pushLocalCartToServer(carrito.id, itemsLocales);
+      rechazados.forEach((r) =>
+        toast({ title: `"${r.nombre}" ya no está disponible`, description: r.motivo, variant: 'destructive' }),
+      );
+    }
+
+    const actualizado = await fetchServerCart();
+    useCartStore.getState().setItems(serverCartToItems(actualizado, itemsLocales));
+  } catch {
+    // ver comentario arriba
+  }
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -88,6 +121,10 @@ export const useAuthStore = create<AuthState>()(
           removeCookie('refresh_token');
         }
         set({ user: null, accessToken: null, isAuthenticated: false });
+        // Solo el estado local — el carrito real sigue intacto en la base de
+        // datos para la próxima vez que esta cuenta inicie sesión. Sin esto,
+        // el navegador seguiría mostrando el carrito de la cuenta anterior.
+        useCartStore.getState().clear();
       },
 
       setHydrated: () => set({ hydrated: true }),
