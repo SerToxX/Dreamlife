@@ -100,21 +100,20 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ⭐ AUSPICIADORES / MARCAS ALIADAS */}
+      {/* ⭐ AUSPICIADORES / MARCAS ALIADAS — el carrusel va a todo el ancho de
+          la pantalla (sin el padding del container) para que llegue al borde */}
       {(sponsorsLoading || (sponsors && sponsors.length > 0)) && (
-        <section className="border-y border-border bg-secondary/20">
-          <div className="container mx-auto px-4 py-10">
-            <div className="text-center mb-6">
-              <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-1">Trabajamos con</p>
-              <h2 className="text-lg sm:text-xl font-bold">Marcas aliadas y auspiciadores</h2>
-            </div>
-            {sponsorsLoading ? (
-              <div className="h-16 skeleton rounded-lg max-w-3xl mx-auto" />
-            ) : (
-              <SponsorsCarousel sponsors={sponsors} />
-            )}
-            <p className="text-center text-[10px] text-muted-foreground mt-6">¿Tu marca quiere ser parte? <Link href="/contacto" className="underline">Contáctanos</Link></p>
+        <section className="border-y border-border bg-secondary/20 py-10">
+          <div className="text-center mb-6 px-4">
+            <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-1">Trabajamos con</p>
+            <h2 className="text-lg sm:text-xl font-bold">Marcas aliadas y auspiciadores</h2>
           </div>
+          {sponsorsLoading ? (
+            <div className="h-16 skeleton rounded-lg max-w-3xl mx-auto" />
+          ) : (
+            <SponsorsCarousel sponsors={sponsors} />
+          )}
+          <p className="text-center text-[10px] text-muted-foreground mt-6 px-4">¿Tu marca quiere ser parte? <Link href="/contacto" className="underline">Contáctanos</Link></p>
         </section>
       )}
 

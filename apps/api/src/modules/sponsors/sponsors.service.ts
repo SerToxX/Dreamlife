@@ -1,10 +1,28 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, OnModuleInit } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationsGateway } from '../notifications/notifications.gateway';
 
+// Marcas de ejemplo con las que arranca la home (editables/reemplazables luego
+// desde el panel admin). Se siembran solo si la tabla está vacía, igual que
+// las zonas de envío, para que el carrusel no se vea vacío desde el primer deploy.
+const SPONSORS_SEMILLA = [
+  { nombre: 'Crunchyroll', logoUrl: 'https://placehold.co/200x80/F47521/FFFFFF?text=CRUNCHYROLL&font=montserrat', orden: 1 },
+  { nombre: 'Bandai Namco', logoUrl: 'https://placehold.co/200x80/CC0000/FFFFFF?text=BANDAI&font=montserrat', orden: 2 },
+  { nombre: 'Studio Ghibli', logoUrl: 'https://placehold.co/200x80/2C3E50/FFFFFF?text=GHIBLI&font=montserrat', orden: 3 },
+  { nombre: 'Anime Expo', logoUrl: 'https://placehold.co/200x80/000000/FFFFFF?text=ANIME+EXPO&font=montserrat', orden: 4 },
+  { nombre: 'Funimation', logoUrl: 'https://placehold.co/200x80/4B0082/FFFFFF?text=FUNIMATION&font=montserrat', orden: 5 },
+  { nombre: 'Kodansha', logoUrl: 'https://placehold.co/200x80/1F2937/FFFFFF?text=KODANSHA&font=montserrat', orden: 6 },
+] as const;
+
 @Injectable()
-export class SponsorsService {
+export class SponsorsService implements OnModuleInit {
   constructor(private prisma: PrismaService, private gateway: NotificationsGateway) {}
+
+  async onModuleInit() {
+    const count = await this.prisma.auspiciador.count();
+    if (count > 0) return;
+    await this.prisma.auspiciador.createMany({ data: SPONSORS_SEMILLA.map((s) => ({ ...s })) });
+  }
 
   findPublic() {
     return this.prisma.auspiciador.findMany({
