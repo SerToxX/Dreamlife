@@ -1,32 +1,45 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 interface Sponsor { id: number; nombre: string; logoUrl: string; url?: string | null; }
 
-// Carrusel de marcas aliadas: scroll horizontal infinito (se duplica la
-// lista para que el loop sea continuo, sin salto al reiniciar) + un
-// "spotlight" que recorre los logos de a uno, como la aguja de un reloj,
-// además del brillo normal al pasar el cursor.
+// El carrusel es full-bleed (a todo el ancho de pantalla), así que con pocos
+// auspiciadores la tira duplicada podía quedarse corta en monitores anchos
+// (se veía un espacio vacío a la derecha y un salto al reiniciar el loop).
+// Por eso cada "mitad" se repite las veces necesarias para llegar a este
+// mínimo de logos, sin importar cuántos haya configurados.
+const MIN_ITEMS_PER_HALF = 24;
+
 export function SponsorsCarousel({ sponsors }: { sponsors: Sponsor[] }) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  // Se arma una "mitad" con el set completo repetido N veces, y el track final
+  // son dos mitades idénticas seguidas — así translateX(-50%) siempre cae
+  // justo al inicio de la segunda mitad, sin importar cuántas copias tenga.
+  const track = useMemo(() => {
+    if (sponsors.length === 0) return [];
+    const repeats = Math.max(1, Math.ceil(MIN_ITEMS_PER_HALF / sponsors.length));
+    const half = Array.from({ length: repeats }).flatMap(() => sponsors);
+    return [...half, ...half];
+  }, [sponsors]);
+
+  // Spotlight por posición absoluta en la tira (no por auspiciador): así se
+  // ilumina siempre un único logo a la vez, nunca todas sus copias repetidas.
+  const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
-    if (sponsors.length === 0) return;
+    if (track.length === 0) return;
     const interval = setInterval(() => {
-      setActiveIndex((i) => (i + 1) % sponsors.length);
+      setActiveIdx((i) => (i + 1) % track.length);
     }, 1400);
     return () => clearInterval(interval);
-  }, [sponsors.length]);
+  }, [track.length]);
 
   if (sponsors.length === 0) return null;
-
-  const track = [...sponsors, ...sponsors];
 
   return (
     <div className="overflow-hidden">
       <div className="flex w-max gap-10 sm:gap-14 sponsors-track">
         {track.map((s, idx) => {
-          const isSpotlight = idx % sponsors.length === activeIndex;
+          const isSpotlight = idx === activeIdx;
           const inner = (
             <div
               className={`flex items-center justify-center h-14 sm:h-16 w-28 sm:w-36 transition-all duration-500 hover:opacity-100 hover:grayscale-0 ${
