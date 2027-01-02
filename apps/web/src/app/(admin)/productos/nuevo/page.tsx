@@ -103,9 +103,17 @@ export default function NuevoProductoPage() {
           </div>
           <div>
             <label className="text-xs text-muted-foreground mb-1.5 block">Categoría</label>
-            <select className="h-10 w-full bg-input border border-border rounded-md px-3 text-sm" value={form.categoriaId} onChange={(e) => setForm((p) => ({ ...p, categoriaId: e.target.value }))}>
+            <select
+              className="h-10 w-full bg-input border border-border rounded-md px-3 text-sm"
+              value={form.categoriaId}
+              onChange={(e) => {
+                if (e.target.value === '__add__') { router.push('/categorias'); return; }
+                setForm((p) => ({ ...p, categoriaId: e.target.value }));
+              }}
+            >
               <option value="">Sin categoría</option>
               {cats?.map((c: any) => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+              <option value="__add__">+ Añadir categoría</option>
             </select>
           </div>
         </div>

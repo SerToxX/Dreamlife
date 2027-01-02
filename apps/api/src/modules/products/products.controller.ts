@@ -50,13 +50,13 @@ export class ProductsController {
   @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
   create(@Body() dto: CreateProductDto) { return this.productsService.create(dto); }
 
-  // Sube una imagen (JPG/PNG/WEBP/GIF, máx. 5MB), la convierte a .webp y
+  // Sube una imagen (JPG/PNG/WEBP/GIF, máx. 200MB), la convierte a .webp y
   // devuelve su URL — el frontend la manda después como `imagen` en
   // create/update, exactamente igual que si fuera una URL externa pegada a mano.
   @Post('upload-image')
   @UseGuards(AuthGuard('jwt'), RolesGuard) @Roles('admin', 'worker')
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } }))
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } }))
   uploadImage(@UploadedFile() file?: Express.Multer.File) {
     return this.productsService.uploadImage(file);
   }

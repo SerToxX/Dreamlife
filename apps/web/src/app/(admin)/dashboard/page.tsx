@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { AdminPageHeader } from '@/components/shared/admin-page-header';
 import { formatPrice, cn } from '@/lib/utils';
+import { STORE_URL } from '@/lib/urls';
 
 type Periodo = 'hoy' | 'semana' | 'mes' | 'anio';
 
@@ -88,7 +89,7 @@ export default function DashboardPage() {
     <div>
       <div className="flex items-start justify-between mb-6 flex-wrap gap-3">
         <AdminPageHeader icon={<LayoutDashboard className="w-5 h-5" />} title="Dashboard" subtitle={`Resumen del negocio · ${periodoActual.chartLabel}`} gradient="brand" />
-        <Link href="/">
+        <Link href={STORE_URL} target="_blank">
           <Button variant="outline" size="sm" className="gap-2">
             <Store className="w-4 h-4" />Ir a la tienda
           </Button>

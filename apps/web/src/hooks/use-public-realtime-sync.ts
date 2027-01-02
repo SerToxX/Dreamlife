@@ -35,6 +35,8 @@ export function usePublicRealtimeSync() {
         queryClient.invalidateQueries({ queryKey: ['prod'] });
       } else if (data?.scope === 'zonas-envio') {
         queryClient.invalidateQueries({ queryKey: ['zonas-envio-pub'] });
+      } else if (data?.scope === 'auspiciadores') {
+        queryClient.invalidateQueries({ queryKey: ['sponsors-pub'] });
       }
     };
 

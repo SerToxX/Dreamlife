@@ -69,7 +69,7 @@ export function ImageUploadInput({ value, onChange, className }: Props) {
             </Button>
           )}
         </div>
-        <p className="text-[11px] text-muted-foreground">JPG, PNG, WEBP o GIF · máx. 5MB · se convierte a .webp</p>
+        <p className="text-[11px] text-muted-foreground">JPG, PNG, WEBP o GIF · máx. 200MB · se convierte a .webp</p>
       </div>
     </div>
   );

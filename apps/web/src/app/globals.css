@@ -178,6 +178,11 @@ input[type='date']::-webkit-calendar-picker-indicator:hover {
   cursor: pointer;
 }
 
+/* ── Carrusel de auspiciadores: scroll horizontal infinito (se pausa en hover) ── */
+@keyframes sponsors-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.sponsors-track { animation: sponsors-scroll 30s linear infinite; }
+.sponsors-track:hover { animation-play-state: paused; }
+
 /* ── Acentos "anime": texto en degradado rojo→morado y brillo en hover ── */
 .text-gradient-brand {
   background: linear-gradient(135deg, hsl(var(--accent)), hsl(var(--accent-2)));

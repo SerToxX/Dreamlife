@@ -834,3 +834,17 @@ model ConfiguracionSistema {
 
   @@map("configuracion_sistema")
 }
+
+// Marcas/auspiciadores mostrados en el carrusel de la home pública.
+model Auspiciador {
+  id        Int      @id @default(autoincrement())
+  nombre    String   @db.VarChar(100)
+  logoUrl   String   @db.Text
+  url       String?  @db.VarChar(255)
+  orden     Int      @default(0)
+  activo    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("auspiciador")
+}

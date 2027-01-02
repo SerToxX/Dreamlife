@@ -1,12 +1,13 @@
 'use client';
 import Link from 'next/link';
 import { useRouter, usePathname } from 'next/navigation';
-import { LayoutDashboard, Package, Warehouse, ShoppingBag, Users, BarChart2, DollarSign, Tag, Monitor, LogOut, Sparkles, MessageSquare, FolderTree, MapPin, Store, ShieldCheck, DatabaseBackup, FileText, Settings, Truck, Lock } from 'lucide-react';
+import { LayoutDashboard, Package, Warehouse, ShoppingBag, Users, BarChart2, DollarSign, Tag, Monitor, LogOut, Sparkles, MessageSquare, FolderTree, MapPin, Store, ShieldCheck, DatabaseBackup, FileText, Settings, Truck, Lock, HeartHandshake } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/toaster';
 import { Logo } from '@/components/brand/logo';
 import { ThemeToggle } from '@/components/shared/theme-toggle';
+import { STORE_URL } from '@/lib/urls';
 
 const LINKS = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, roles: ['admin', 'worker'] },
@@ -24,6 +25,7 @@ const LINKS = [
   { href: '/usuarios', label: 'Usuarios', icon: ShieldCheck, roles: ['admin'] },
   { href: '/backups', label: 'Backups', icon: DatabaseBackup, roles: ['admin'] },
   { href: '/marketing', label: 'Marketing', icon: Tag, roles: ['admin'] },
+  { href: '/auspiciadores', label: 'Auspiciadores', icon: HeartHandshake, roles: ['admin'] },
   { href: '/soporte', label: 'Soporte', icon: MessageSquare, roles: ['admin'] },
   { href: '/pdfs', label: 'PDFs', icon: FileText, roles: ['admin'] },
   { href: '/ajustes', label: 'Ajustes', icon: Settings, roles: ['admin'] },
@@ -78,7 +80,7 @@ export function AdminSidebar() {
       </nav>
 
       <div className="p-3 border-t border-border flex flex-col gap-1">
-        <Link href="/" className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
+        <Link href={STORE_URL} target="_blank" className="flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors">
           <Store className="w-4 h-4" />Ir a la tienda
         </Link>
         <button onClick={handleLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm text-muted-foreground hover:text-accent hover:bg-secondary transition-colors">

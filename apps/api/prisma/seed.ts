@@ -3,12 +3,13 @@ import * as bcrypt from 'bcryptjs';
 
 const prisma = new PrismaClient();
 
-const PASSWORD = 'Racer2001.';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'dreamlife@dreamlifeperu.com';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'pandita2004';
 
 async function main() {
   console.log('🌱 Seeding...');
 
-  const hash = await bcrypt.hash(PASSWORD, 12);
+  const hash = await bcrypt.hash(ADMIN_PASSWORD, 12);
 
   // ── Roles + Usuario ──
   const adminRol = await prisma.rol.upsert({
@@ -28,14 +29,14 @@ async function main() {
   });
 
   const adminUser = await prisma.usuario.upsert({
-    where: { correo: 'admin@dreamlife.com' },
+    where: { correo: ADMIN_EMAIL },
     update: {
       contrasena: hash,
       rolId: adminRol.id,
     },
     create: {
       nombre: 'Administrador',
-      correo: 'admin@dreamlife.com',
+      correo: ADMIN_EMAIL,
       contrasena: hash,
       rolId: adminRol.id,
     },
@@ -57,7 +58,7 @@ async function main() {
   console.log('✅ Seed completado!');
   console.log('');
   console.log('🔑 Credenciales:');
-  console.log('   admin@dreamlife.com / Racer2001.');
+  console.log(`   ${ADMIN_EMAIL} / ${ADMIN_PASSWORD}`);
   console.log('');
   console.log('📍 Ubicación creada:');
   console.log('   Almacén Principal');
